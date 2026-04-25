@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AI Project Evaluator</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --ink: #0c0c10;
+  --paper: #f5f2eb;
+  --paper2: #ece9e1;
+  --amber: #e8a020;
+  --amber-light: #f5c855;
+  --red: #d63c2f;
+  --green: #2a7f5e;
+  --blue: #1a4fa0;
+  --border: #d4cfc4;
+  --muted: #7a7468;
+  --shadow: rgba(12,12,16,0.12);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Instrument Sans', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Grain texture overlay */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 999;
+  opacity: 0.6;
+}
+
+/* Decorative ruled lines */
+.ruled-bg {
+  position: fixed;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    transparent, transparent 31px,
+    rgba(180,170,150,0.18) 31px, rgba(180,170,150,0.18) 32px
+  );
+  background-position: 0 60px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+main {
+  position: relative;
+  z-index: 1;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 48px 24px 80px;
+}
+
+/* ── HEADER ── */
+header {
+  margin-bottom: 56px;
+  border-bottom: 3px solid var(--ink);
+  padding-bottom: 24px;
+}
+
+.eyebrow {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+h1 {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(3.5rem, 9vw, 6.5rem);
+  line-height: 0.9;
+  letter-spacing: 1px;
+  color: var(--ink);
+  position: relative;
+  display: inline-block;
+}
+
+h1 .accent {
+  color: var(--amber);
+  -webkit-text-stroke: 0px;
+}
+
+.header-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.header-desc {
+  font-size: 14px;
+  color: var(--muted);
+  font-family: 'DM Mono', monospace;
+  max-width: 480px;
+}
+
+.header-badge {
+  background: var(--ink);
+  color: var(--amber-light);
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  padding: 5px 12px;
+  border-radius: 2px;
+  text-transform: uppercase;
+}
+
+/* ── UPLOAD ZONE ── */
+.upload-zone {
+  border: 2.5px dashed var(--border);
+  border-radius: 4px;
+  padding: 56px 32px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: rgba(255,255,255,0.4);
+  position: relative;
+  margin-bottom: 28px;
+}
+
+.upload-zone:hover, .upload-zone.drag-over {
+  border-color: var(--amber);
+  background: rgba(232,160,32,0.05);
+}
+
+.upload-zone input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+
+.upload-icon {
+  font-size: 40px;
+  margin-bottom: 14px;
+  display: block;
+}
+
+.upload-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 1.8rem;
+  letter-spacing: 1px;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+
+.upload-hint {
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.upload-hint em {
+  color: var(--amber);
+  font-style: normal;
+  font-weight: 500;
+}
+
+/* ── PROJECT NAME INPUT ── */
+.project-name-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.input-group {
+  flex: 1;
+  position: relative;
+}
+
+.input-group label {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  display: block;
+  margin-bottom: 6px;
+}
+
+.input-group input, .input-group select {
+  width: 100%;
+  background: white;
+  border: 1.5px solid var(--border);
+  border-radius: 3px;
+  padding: 10px 14px;
+  font-family: 'Instrument Sans', sans-serif;
+  font-size: 14px;
+  color: var(--ink);
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.input-group input:focus, .input-group select:focus {
+  border-color: var(--amber);
+}
+
+.btn-evaluate {
+  background: var(--ink);
+  color: var(--amber-light);
+  border: none;
+  border-radius: 3px;
+  padding: 0 36px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 1.3rem;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: all 0.2s;
+  align-self: flex-end;
+  height: 44px;
+  white-space: nowrap;
+}
+
+.btn-evaluate:hover { background: #1a1a20; transform: translateY(-1px); box-shadow: 0 4px 20px var(--shadow); }
+.btn-evaluate:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+/* ── FILE LIST ── */
+.file-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.file-chip {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 4px 10px;
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.file-chip .ext {
+  background: var(--ink);
+  color: var(--amber-light);
+  border-radius: 2px;
+  padding: 1px 5px;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+/* ── LOADER ── */
+.loader {
+  display: none;
+  text-align: center;
+  padding: 48px;
+}
+
+.loader-track {
+  width: 100%;
+  max-width: 400px;
+  height: 3px;
+  background: var(--border);
+  border-radius: 99px;
+  margin: 20px auto;
+  overflow: hidden;
+}
+
+.loader-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--amber), var(--amber-light));
+  border-radius: 99px;
+  width: 0%;
+  transition: width 0.3s ease;
+}
+
+.loader-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 1px;
+}
+
+.loader-phase {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--amber);
+  margin-top: 6px;
+  min-height: 18px;
+}
+
+/* ── RESULTS ── */
+#results { display: none; }
+
+.results-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  border-bottom: 3px double var(--ink);
+  padding-bottom: 20px;
+  margin-bottom: 32px;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.project-title-result {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 2.2rem;
+  letter-spacing: 1px;
+}
+
+.project-type-tag {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+/* Big score display */
+.score-display {
+  text-align: right;
+}
+
+.score-big {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 5rem;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.score-big .score-denom {
+  font-size: 2rem;
+  color: var(--muted);
+}
+
+.score-grade {
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-top: 4px;
+}
+
+/* ── SCORE GRID ── */
+.score-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  margin-bottom: 28px;
+  border: 2px solid var(--ink);
+}
+
+@media (max-width: 600px) { .score-grid { grid-template-columns: 1fr; } }
+
+.score-card {
+  background: white;
+  padding: 22px 24px;
+  position: relative;
+  overflow: hidden;
+}
+
+.score-card::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 4px;
+}
+
+.score-card.cat-quality::before { background: var(--blue); }
+.score-card.cat-ui::before { background: #8b2fc9; }
+.score-card.cat-complete::before { background: var(--green); }
+.score-card.cat-value::before { background: var(--red); }
+
+.score-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+.score-card-name {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.score-card-icon { font-size: 20px; }
+
+.score-card-val {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 3rem;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.score-card-val span { font-size: 1.2rem; color: var(--muted); }
+
+.score-bar-track {
+  height: 4px;
+  background: var(--paper2);
+  border-radius: 99px;
+  margin: 10px 0 12px;
+  overflow: hidden;
+}
+
+.score-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 1.2s cubic-bezier(0.4,0,0.2,1);
+}
+
+.cat-quality .score-bar-fill { background: var(--blue); }
+.cat-ui .score-bar-fill { background: #8b2fc9; }
+.cat-complete .score-bar-fill { background: var(--green); }
+.cat-value .score-bar-fill { background: var(--red); }
+
+.score-card-desc {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+  font-family: 'DM Mono', monospace;
+}
+
+/* ── OVERALL BAR ── */
+.overall-bar-section {
+  background: var(--ink);
+  color: var(--paper);
+  padding: 20px 24px;
+  margin-bottom: 28px;
+  border-radius: 2px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.overall-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--amber-light);
+  white-space: nowrap;
+}
+
+.overall-track {
+  flex: 1;
+  height: 8px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.overall-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--amber), var(--amber-light));
+  border-radius: 99px;
+  transition: width 1.5s cubic-bezier(0.4,0,0.2,1);
+}
+
+.overall-pct {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 1.4rem;
+  color: var(--amber-light);
+  white-space: nowrap;
+}
+
+/* ── DETECTED SECTION ── */
+.detected-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 28px;
+}
+
+.detect-chip {
+  background: white;
+  border: 1.5px solid var(--border);
+  border-radius: 2px;
+  padding: 5px 12px;
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.detect-chip .dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* ── INSIGHTS ── */
+.insights-section {
+  margin-bottom: 28px;
+}
+
+.section-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+  margin-bottom: 16px;
+}
+
+.insight-list { display: flex; flex-direction: column; gap: 10px; }
+
+.insight-item {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border-radius: 2px;
+  border-left: 3px solid transparent;
+}
+
+.insight-item.positive {
+  background: rgba(42,127,94,0.07);
+  border-left-color: var(--green);
+}
+
+.insight-item.warning {
+  background: rgba(232,160,32,0.08);
+  border-left-color: var(--amber);
+}
+
+.insight-item.negative {
+  background: rgba(214,60,47,0.07);
+  border-left-color: var(--red);
+}
+
+.insight-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+
+.insight-content strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 2px;
+  color: var(--ink);
+}
+
+.insight-content p {
+  font-size: 12px;
+  color: var(--muted);
+  font-family: 'DM Mono', monospace;
+  line-height: 1.55;
+}
+
+/* ── RECOMMENDATIONS ── */
+.rec-list { display: flex; flex-direction: column; gap: 0; }
+
+.rec-item {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.rec-item:last-child { border-bottom: none; }
+
+.rec-num {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 1.4rem;
+  color: var(--border);
+  flex-shrink: 0;
+  width: 28px;
+  line-height: 1;
+  margin-top: 2px;
+}
+
+.rec-content strong {
+  font-size: 14px;
+  font-weight: 600;
+  display: block;
+  margin-bottom: 3px;
+}
+
+.rec-content p {
+  font-size: 12px;
+  color: var(--muted);
+  font-family: 'DM Mono', monospace;
+  line-height: 1.55;
+}
+
+.rec-tag {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-family: 'DM Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 2px;
+  align-self: flex-start;
+  margin-top: 3px;
+}
+
+.rec-tag.high { background: rgba(214,60,47,0.1); color: var(--red); }
+.rec-tag.med  { background: rgba(232,160,32,0.15); color: #b07800; }
+.rec-tag.low  { background: rgba(42,127,94,0.1); color: var(--green); }
+
+/* ── CV VERDICT ── */
+.cv-verdict {
+  background: var(--ink);
+  color: var(--paper);
+  padding: 28px 28px;
+  border-radius: 2px;
+  margin-bottom: 28px;
+  position: relative;
+  overflow: hidden;
+}
+
+.cv-verdict::before {
+  content: 'CV';
+  position: absolute;
+  right: 20px;
+  top: -10px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 7rem;
+  color: rgba(255,255,255,0.04);
+  line-height: 1;
+  pointer-events: none;
+}
+
+.cv-verdict-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--amber-light);
+  margin-bottom: 12px;
+}
+
+.cv-verdict-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 2rem;
+  letter-spacing: 1px;
+  margin-bottom: 12px;
+  color: white;
+}
+
+.cv-verdict-body {
+  font-size: 13px;
+  color: rgba(245,242,235,0.75);
+  font-family: 'DM Mono', monospace;
+  line-height: 1.7;
+  max-width: 600px;
+}
+
+.cv-stars {
+  display: flex;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.cv-star {
+  width: 28px; height: 28px;
+  background: rgba(255,255,255,0.08);
+  border-radius: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+
+.cv-star.filled { background: rgba(232,160,32,0.3); }
+
+/* ── RESET BUTTON ── */
+.btn-reset {
+  background: white;
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  padding: 10px 28px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 1.1rem;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-reset:hover { background: var(--ink); color: var(--paper); }
+
+/* ── ANIMATIONS ── */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.animate { animation: fadeInUp 0.4s ease forwards; opacity: 0; }
+.d1 { animation-delay: 0.05s; }
+.d2 { animation-delay: 0.12s; }
+.d3 { animation-delay: 0.19s; }
+.d4 { animation-delay: 0.26s; }
+.d5 { animation-delay: 0.33s; }
+.d6 { animation-delay: 0.40s; }
+
+/* ── TICKER ── */
+.ticker {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--muted);
+  text-transform: uppercase;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  margin-top: 12px;
+}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</head>
+<body>
+<div class="ruled-bg"></div>
+
+<main>
+  <header>
+    <div class="eyebrow">// Evaluation System v1.0</div>
+    <h1>AI PROJECT<br><span class="accent">EVALUATOR</span></h1>
+    <div class="header-sub">
+      <p class="header-desc">Upload your project files → get a scored analysis across code quality, UI/UX, completeness & real-world value</p>
+      <div class="header-badge">100% Free · No API Key</div>
+    </div>
+  </header>
+
+  <!-- Upload Section -->
+  <div id="uploadSection">
+    <div class="upload-zone" id="dropZone">
+      <input type="file" id="fileInput" multiple accept="*/*,.zip"/>
+      <span class="upload-icon">📂</span>
+      <div class="upload-title">DROP YOUR PROJECT FILES</div>
+      <div class="upload-hint">
+        Drag & drop or click to browse<br/>
+        Accepts <em>.html .css .js .py .ts .jsx .tsx .json .md .txt .java .cpp .c .php .rb .go .rs</em> and more<br/>
+        Upload individual files <em>or drop your entire project as a .ZIP</em> — the more the better
+      </div>
+    </div>
+
+    <div class="file-list" id="fileList"></div>
+
+    <div class="project-name-row">
+      <div class="input-group">
+        <label>Project Name</label>
+        <input type="text" id="projectName" placeholder="My Awesome App"/>
+      </div>
+      <div class="input-group" style="max-width:180px">
+        <label>Project Type</label>
+        <select id="projectType">
+          <option value="auto">Auto Detect</option>
+          <option value="web">Web App</option>
+          <option value="mobile">Mobile App</option>
+          <option value="api">API / Backend</option>
+          <option value="ml">ML / AI</option>
+          <option value="cli">CLI Tool</option>
+          <option value="game">Game</option>
+          <option value="library">Library / Package</option>
+          <option value="data">Data / Analytics</option>
+        </select>
+      </div>
+      <button class="btn-evaluate" id="evaluateBtn" onclick="runEvaluation()" disabled>EVALUATE →</button>
+    </div>
+  </div>
+
+  <!-- Loader -->
+  <div class="loader" id="loader">
+    <div style="font-family:'Bebas Neue',sans-serif;font-size:1.4rem;letter-spacing:2px;color:var(--muted)">ANALYZING PROJECT</div>
+    <div class="loader-track"><div class="loader-fill" id="loaderFill"></div></div>
+    <div class="loader-label" id="loaderLabel">Initializing...</div>
+    <div class="loader-phase" id="loaderPhase"></div>
+  </div>
+
+  <!-- Results -->
+  <div id="results">
+
+    <div class="results-header animate d1">
+      <div>
+        <div class="project-title-result" id="resultTitle">Project Name</div>
+        <div class="project-type-tag" id="resultType">Web Application</div>
+        <div class="ticker" id="resultTicker"></div>
+      </div>
+      <div class="score-display">
+        <div class="score-big" id="scoreBig">—<span class="score-denom">/100</span></div>
+        <div class="score-grade" id="scoreGrade"></div>
+      </div>
+    </div>
+
+    <!-- Overall bar -->
+    <div class="overall-bar-section animate d2">
+      <div class="overall-label">Overall Score</div>
+      <div class="overall-track"><div class="overall-fill" id="overallFill" style="width:0%"></div></div>
+      <div class="overall-pct" id="overallPct">0%</div>
+    </div>
+
+    <!-- Detected Tech -->
+    <div class="detected-row animate d2" id="detectedRow"></div>
+
+    <!-- 4 Score Cards -->
+    <div class="score-grid animate d3" id="scoreGrid"></div>
+
+    <!-- Strengths & Weaknesses -->
+    <div class="insights-section animate d4">
+      <div class="section-label">Strengths &amp; Weaknesses</div>
+      <div class="insight-list" id="insightList"></div>
+    </div>
+
+    <!-- Recommendations -->
+    <div class="insights-section animate d5">
+      <div class="section-label">Actionable Recommendations</div>
+      <div class="rec-list" id="recList"></div>
+    </div>
+
+    <!-- CV Verdict -->
+    <div class="cv-verdict animate d6" id="cvVerdict"></div>
+
+    <button class="btn-reset" onclick="reset()">← EVALUATE ANOTHER PROJECT</button>
+  </div>
+</main>
+
+<script>
+// ──────────────────────────────────────────────
+//  FILE HANDLING
+// ──────────────────────────────────────────────
+let uploadedFiles = [];
+
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  handleFiles([...e.dataTransfer.files]);
+});
+fileInput.addEventListener('change', e => handleFiles([...e.target.files]));
+
+async function handleFiles(files) {
+  const expanded = [];
+  for (const f of files) {
+    if (f.name.toLowerCase().endsWith('.zip')) {
+      // Extract ZIP contents
+      try {
+        const zip = await JSZip.loadAsync(f);
+        const zipFiles = [];
+        const promises = [];
+        zip.forEach((relativePath, zipEntry) => {
+          if (!zipEntry.dir) {
+            const ext = relativePath.split('.').pop().toLowerCase();
+            const textExts = new Set(['html','css','js','ts','jsx','tsx','json','md','txt','py','java','c','cpp','h','cs','go','rs','rb','php','vue','svelte','yaml','yml','toml','sh','sql','xml','kt','swift','dart','r','scala','env','gitignore','lock','config']);
+            if (textExts.has(ext) || !relativePath.includes('.')) {
+              promises.push(
+                zipEntry.async('string').then(text => {
+                  zipFiles.push({
+                    name: relativePath.split('/').pop(),
+                    ext: ext,
+                    size: text.length,
+                    content: text,
+                    type: 'text/plain'
+                  });
+                }).catch(() => {})
+              );
+            } else {
+              zipFiles.push({ name: relativePath.split('/').pop(), ext, size: 0, content: '', type: '' });
+            }
+          }
+        });
+        await Promise.all(promises);
+        expanded.push(...zipFiles);
+        showToast(`📦 Extracted ${zipFiles.length} files from ${f.name}`);
+      } catch(e) {
+        showToast('⚠️ Could not read ZIP: ' + e.message);
+      }
+    } else {
+      expanded.push(f);
+    }
+  }
+  uploadedFiles = [...uploadedFiles, ...expanded];
+  renderFileList();
+  document.getElementById('evaluateBtn').disabled = uploadedFiles.length === 0;
+}
+
+function showToast(msg) {
+  let t = document.getElementById('toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'toast';
+    t.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#0c0c10;color:#f5c855;font-family:DM Mono,monospace;font-size:12px;padding:10px 20px;border-radius:4px;z-index:9999;letter-spacing:1px;box-shadow:0 4px 20px rgba(0,0,0,0.3)';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.opacity = '1';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { t.style.opacity = '0'; }, 3000);
+}
+
+function renderFileList() {
+  const el = document.getElementById('fileList');
+  const shown = uploadedFiles.slice(0, 40);
+  const extra = uploadedFiles.length - 40;
+  el.innerHTML = shown.map((f, i) => {
+    const ext = (f.name || '').split('.').pop().toLowerCase() || '?';
+    return `<div class="file-chip"><span class="ext">${ext}</span>${f.name} <span style="color:#bbb;cursor:pointer;margin-left:4px" onclick="removeFile(${i})">✕</span></div>`;
+  }).join('') + (extra > 0 ? `<div class="file-chip" style="background:var(--paper2)">+${extra} more files</div>` : '');
+}
+
+function removeFile(i) {
+  uploadedFiles.splice(i, 1);
+  renderFileList();
+  document.getElementById('evaluateBtn').disabled = uploadedFiles.length === 0;
+}
+
+// ──────────────────────────────────────────────
+//  EVALUATION ENGINE
+// ──────────────────────────────────────────────
+async function runEvaluation() {
+  if (!uploadedFiles.length) return;
+
+  document.getElementById('uploadSection').style.display = 'none';
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('loader').style.display = 'block';
+
+  // Read all text files
+  const fileData = await readFiles(uploadedFiles);
+
+  // Simulate analysis phases with progress
+  await animateLoader([
+    [10,  'Reading file structure...', 'Mapping file types & extensions'],
+    [25,  'Analyzing code quality...', 'Checking patterns, complexity, comments'],
+    [45,  'Evaluating UI/UX...', 'Detecting frontend assets & design signals'],
+    [62,  'Measuring completeness...', 'Looking for README, tests, config, docs'],
+    [78,  'Assessing real-world value...', 'Evaluating features & problem-solving'],
+    [92,  'Generating insights...', 'Composing personalized recommendations'],
+    [100, 'Done!', 'Evaluation complete'],
+  ]);
+
+  const result = analyzeProject(fileData);
+  renderResults(result);
+
+  document.getElementById('loader').style.display = 'none';
+  document.getElementById('results').style.display = 'block';
+}
+
+async function readFiles(files) {
+  const textExts = new Set(['html','css','js','ts','jsx','tsx','json','md','txt','py','java','c','cpp','h','cs','go','rs','rb','php','vue','svelte','yaml','yml','toml','env','sh','bash','sql','xml','csv','kt','swift','dart','r','scala']);
+  const results = [];
+
+  for (const f of files) {
+    const ext = (f.name || '').split('.').pop().toLowerCase();
+    // Virtual file from ZIP already has .content string
+    if (typeof f.content === 'string') {
+      results.push({ name: f.name, ext, size: f.size || f.content.length, content: f.content, type: f.type || '' });
+      continue;
+    }
+    // Real File object — read it
+    const isText = textExts.has(ext) || (f.type && f.type.startsWith('text/'));
+    let content = '';
+    if (isText && f.size < 500000) {
+      try { content = await f.text(); } catch(e) { content = ''; }
+    }
+    results.push({ name: f.name, ext, size: f.size, content, type: f.type });
+  }
+  return results;
+}
+
+function animateLoader(phases) {
+  return new Promise(resolve => {
+    let i = 0;
+    const fill = document.getElementById('loaderFill');
+    const label = document.getElementById('loaderLabel');
+    const phase = document.getElementById('loaderPhase');
+
+    function next() {
+      if (i >= phases.length) { resolve(); return; }
+      const [pct, lbl, ph] = phases[i++];
+      fill.style.width = pct + '%';
+      label.textContent = lbl;
+      phase.textContent = ph;
+      setTimeout(next, 380 + Math.random() * 200);
+    }
+    next();
+  });
+}
+
+// ──────────────────────────────────────────────
+//  SCORING ENGINE
+// ──────────────────────────────────────────────
+function analyzeProject(files) {
+  const names     = files.map(f => f.name.toLowerCase());
+  const exts      = files.map(f => f.ext);
+  const allCode   = files.map(f => f.content).join('\n');
+  const extSet    = new Set(exts);
+  const totalSize = files.reduce((s,f) => s+f.size, 0);
+  const totalLines= allCode.split('\n').length;
+
+  // ── Detected technologies ──
+  const tech = detectTech(files, extSet, allCode);
+
+  // ── Category scores ──
+  const quality    = scoreCodeQuality(files, allCode, extSet, names);
+  const ui         = scoreUI(files, allCode, extSet, names, tech);
+  const complete   = scoreCompleteness(files, allCode, extSet, names, totalSize);
+  const value      = scoreRealWorldValue(files, allCode, extSet, names, tech, totalLines);
+
+  const overall = Math.round((quality.score + ui.score + complete.score + value.score) / 4);
+
+  // ── Insights ──
+  const insights = buildInsights(files, allCode, extSet, names, tech, quality, ui, complete, value);
+
+  // ── Recommendations ──
+  const recs = buildRecommendations(files, allCode, extSet, names, tech, quality, ui, complete, value);
+
+  // ── CV Verdict ──
+  const cv = buildCVVerdict(overall, quality, ui, complete, value, tech);
+
+  // ── Project type detection ──
+  const projectType = detectType(extSet, names, tech);
+
+  return { overall, quality, ui, complete, value, tech, insights, recs, cv, projectType, totalLines, files };
+}
+
+// ── Technology Detection ──
+function detectTech(files, extSet, allCode) {
+  const tech = [];
+  const c = allCode.toLowerCase();
+
+  if (extSet.has('html'))                              tech.push('HTML');
+  if (extSet.has('css') || c.includes('tailwind'))    tech.push('CSS');
+  if (extSet.has('js') || extSet.has('jsx'))          tech.push('JavaScript');
+  if (extSet.has('ts') || extSet.has('tsx'))          tech.push('TypeScript');
+  if (extSet.has('py'))                               tech.push('Python');
+  if (extSet.has('java'))                             tech.push('Java');
+  if (extSet.has('cpp') || extSet.has('c'))           tech.push('C/C++');
+  if (extSet.has('go'))                               tech.push('Go');
+  if (extSet.has('rs'))                               tech.push('Rust');
+  if (extSet.has('php'))                              tech.push('PHP');
+  if (extSet.has('rb'))                               tech.push('Ruby');
+  if (extSet.has('kt'))                               tech.push('Kotlin');
+  if (extSet.has('swift'))                            tech.push('Swift');
+  if (extSet.has('dart'))                             tech.push('Dart');
+  if (extSet.has('sql'))                              tech.push('SQL');
+  if (c.includes('react') || extSet.has('jsx') || extSet.has('tsx')) tech.push('React');
+  if (c.includes('vue'))                              tech.push('Vue');
+  if (c.includes('angular'))                          tech.push('Angular');
+  if (c.includes('next') || c.includes('nextjs'))     tech.push('Next.js');
+  if (c.includes('express'))                          tech.push('Express');
+  if (c.includes('django'))                           tech.push('Django');
+  if (c.includes('flask'))                            tech.push('Flask');
+  if (c.includes('fastapi'))                          tech.push('FastAPI');
+  if (c.includes('tensorflow') || c.includes('tf.')) tech.push('TensorFlow');
+  if (c.includes('torch') || c.includes('pytorch'))  tech.push('PyTorch');
+  if (c.includes('pandas'))                           tech.push('Pandas');
+  if (c.includes('numpy'))                            tech.push('NumPy');
+  if (c.includes('sklearn'))                          tech.push('Scikit-learn');
+  if (c.includes('mongodb') || c.includes('mongoose'))tech.push('MongoDB');
+  if (c.includes('postgresql') || c.includes('psycopg'))tech.push('PostgreSQL');
+  if (c.includes('mysql'))                            tech.push('MySQL');
+  if (c.includes('firebase'))                         tech.push('Firebase');
+  if (c.includes('tailwind'))                         tech.push('Tailwind');
+  if (c.includes('bootstrap'))                        tech.push('Bootstrap');
+  if (c.includes('docker'))                           tech.push('Docker');
+  if (c.includes('jwt') || c.includes('jsonwebtoken'))tech.push('JWT Auth');
+  if (c.includes('socket.io') || c.includes('websocket'))tech.push('WebSockets');
+  if (c.includes('stripe'))                           tech.push('Stripe');
+  if (c.includes('openai') || c.includes('anthropic'))tech.push('AI API');
+
+  return [...new Set(tech)];
+}
+
+function detectType(extSet, names, tech) {
+  const sel = document.getElementById('projectType').value;
+  if (sel !== 'auto') {
+    const map = {web:'Web Application',mobile:'Mobile App',api:'API / Backend',ml:'ML / AI Project',cli:'CLI Tool',game:'Game',library:'Library / Package',data:'Data / Analytics'};
+    return map[sel] || sel;
+  }
+  if (tech.includes('TensorFlow') || tech.includes('PyTorch') || tech.includes('Scikit-learn')) return 'ML / AI Project';
+  if (extSet.has('dart') || tech.includes('Kotlin') || tech.includes('Swift')) return 'Mobile App';
+  if (extSet.has('html') && (extSet.has('js') || extSet.has('ts'))) return 'Web Application';
+  if (names.some(n => n.includes('api') || n.includes('server') || n.includes('route'))) return 'API / Backend';
+  if (extSet.has('py') && !extSet.has('html')) return 'Python Application';
+  if (extSet.has('java')) return 'Java Application';
+  return 'Software Project';
+}
+
+// ── CODE QUALITY (25pts) ──
+function scoreCodeQuality(files, allCode, extSet, names) {
+  let score = 50; // base
+  const details = [];
+  const c = allCode;
+  const lines = c.split('\n');
+  const codeFiles = files.filter(f => ['js','ts','py','java','cpp','c','go','rs','rb','php','jsx','tsx','cs','kt','swift'].includes(f.ext));
+
+  // Comments
+  const commentLines = lines.filter(l => l.trim().startsWith('//') || l.trim().startsWith('#') || l.trim().startsWith('*') || l.trim().startsWith('/*')).length;
+  const commentRatio = commentLines / Math.max(lines.length, 1);
+  if (commentRatio > 0.1) { score += 12; details.push('Good commenting ratio'); }
+  else if (commentRatio > 0.05) { score += 6; details.push('Some comments present'); }
+  else { score -= 5; details.push('Low comment density'); }
+
+  // Functions/modularity
+  const funcCount = (c.match(/function\s+\w+|def\s+\w+|const\s+\w+\s*=\s*(async\s*)?\(|=>\s*{|\bfunc\s+\w+/g) || []).length;
+  if (funcCount > 20) { score += 12; details.push('Highly modular code'); }
+  else if (funcCount > 8) { score += 7; details.push('Good modularity'); }
+  else if (funcCount > 2) { score += 3; }
+  else { score -= 8; details.push('Minimal function structure'); }
+
+  // Error handling
+  const hasErrorHandling = /try\s*{|catch\s*\(|\.catch\(|except\s+|rescue\s+/.test(c);
+  if (hasErrorHandling) { score += 8; details.push('Error handling present'); }
+  else { score -= 6; details.push('No error handling found'); }
+
+  // Multiple files (modular)
+  if (codeFiles.length >= 5) { score += 10; details.push('Well-structured multi-file project'); }
+  else if (codeFiles.length >= 2) { score += 5; }
+
+  // Consistent naming (camelCase or snake_case)
+  const camel = (c.match(/[a-z][a-zA-Z0-9]*[A-Z][a-zA-Z]*/g) || []).length;
+  const snake = (c.match(/[a-z][a-z0-9]*_[a-z][a-z0-9]*/g) || []).length;
+  if (camel > 10 || snake > 10) { score += 5; details.push('Consistent naming conventions'); }
+
+  // Async/await or promises
+  const hasAsync = /async\s+|await\s+|Promise\.|\.then\(/.test(c);
+  if (hasAsync) { score += 5; details.push('Async patterns used'); }
+
+  // Constants
+  const hasConsts = /(const|final|SCREAMING_SNAKE)\s+[A-Z_]{3,}/.test(c);
+  if (hasConsts) { score += 3; details.push('Constants defined'); }
+
+  score = Math.min(100, Math.max(5, score));
+  return { score, details };
+}
+
+// ── UI/UX (25pts) ──
+function scoreUI(files, allCode, extSet, names, tech) {
+  let score = 30;
+  const details = [];
+  const c = allCode.toLowerCase();
+  const hasUI = extSet.has('html') || extSet.has('jsx') || extSet.has('tsx') || extSet.has('vue') || extSet.has('svelte');
+
+  if (!hasUI && !tech.includes('React')) {
+    // Backend / CLI project — adjust scoring
+    score = 55;
+    if (c.includes('print') || c.includes('console') || c.includes('fmt.print')) { score += 10; details.push('CLI output present'); }
+    if (c.includes('color') || c.includes('chalk') || c.includes('rich') || c.includes('colorama')) { score += 15; details.push('Styled terminal output'); }
+    if (c.includes('argparse') || c.includes('commander') || c.includes('click') || c.includes('flag.')) { score += 15; details.push('CLI argument handling'); }
+    score = Math.min(80, score);
+    details.unshift('Non-visual project (backend/CLI)');
+    return { score, details };
+  }
+
+  // Has frontend
+  const hasCSS = extSet.has('css') || c.includes('style') || c.includes('tailwind') || c.includes('bootstrap') || c.includes('chakra') || c.includes('material');
+  if (hasCSS) { score += 15; details.push('Styling present'); }
+
+  // Responsive design
+  if (c.includes('media query') || c.includes('@media') || c.includes('responsive') || c.includes('viewport') || c.includes('flex') || c.includes('grid')) {
+    score += 12; details.push('Responsive layout detected');
+  }
+
+  // Animations
+  if (c.includes('animation') || c.includes('transition') || c.includes('keyframe') || c.includes('transform')) {
+    score += 8; details.push('Animations / transitions');
+  }
+
+  // Accessibility
+  if (c.includes('aria-') || c.includes('role=') || c.includes('alt=') || c.includes('tabindex')) {
+    score += 8; details.push('Accessibility attributes (aria)');
+  }
+
+  // Color/theme system
+  if (c.includes(':root') || c.includes('css variable') || c.includes('--color') || c.includes('theme')) {
+    score += 7; details.push('Design system / CSS variables');
+  }
+
+  // Loading states
+  if (c.includes('loading') || c.includes('spinner') || c.includes('skeleton') || c.includes('placeholder')) {
+    score += 5; details.push('Loading states handled');
+  }
+
+  // Forms / interactivity
+  if (c.includes('<form') || c.includes('onsubmit') || c.includes('useform') || c.includes('formik')) {
+    score += 5; details.push('Forms / input handling');
+  }
+
+  // Dark mode
+  if (c.includes('dark') && (c.includes('mode') || c.includes('theme'))) {
+    score += 5; details.push('Dark mode support');
+  }
+
+  // Custom fonts
+  if (c.includes('font-family') || c.includes('google fonts') || c.includes('@font-face')) {
+    score += 4; details.push('Custom typography');
+  }
+
+  score = Math.min(100, Math.max(10, score));
+  return { score, details };
+}
+
+// ── COMPLETENESS (25pts) ──
+function scoreCompleteness(files, allCode, extSet, names, totalSize) {
+  let score = 20;
+  const details = [];
+  const c = allCode.toLowerCase();
+
+  // README
+  const hasReadme = names.some(n => n.includes('readme'));
+  if (hasReadme) {
+    score += 18;
+    details.push('README present');
+    const readme = files.find(f => f.name.toLowerCase().includes('readme'));
+    if (readme && readme.content.length > 800) { score += 5; details.push('Detailed README'); }
+  } else {
+    details.push('No README found');
+  }
+
+  // Tests
+  const hasTests = names.some(n => n.includes('test') || n.includes('spec') || n.includes('.test.') || n.includes('.spec.'));
+  const hasTestCode = c.includes('describe(') || c.includes('it(') || c.includes('test(') || c.includes('assert ') || c.includes('unittest') || c.includes('pytest') || c.includes('@test');
+  if (hasTests || hasTestCode) { score += 18; details.push('Tests present'); }
+  else { details.push('No tests found'); }
+
+  // Package/config
+  const hasPkg = names.some(n => ['package.json','requirements.txt','pom.xml','build.gradle','cargo.toml','go.mod','gemfile','composer.json'].includes(n));
+  if (hasPkg) { score += 10; details.push('Package / dependency file'); }
+
+  // .env / config
+  const hasConfig = names.some(n => n.includes('config') || n.includes('.env') || n.includes('settings') || n.includes('constants'));
+  if (hasConfig) { score += 5; details.push('Config / env setup'); }
+
+  // Multiple files = complete project
+  if (files.length >= 10) { score += 10; details.push('Substantial multi-file project'); }
+  else if (files.length >= 5) { score += 5; details.push('Multi-file project'); }
+  else { details.push('Small file count'); }
+
+  // License
+  const hasLicense = names.some(n => n.includes('license') || n.includes('licence'));
+  if (hasLicense) { score += 5; details.push('License file present'); }
+
+  // Dockerfile / deployment
+  const hasDocker = names.some(n => n.includes('dockerfile') || n.includes('docker-compose'));
+  const hasDeploy = names.some(n => n.includes('deploy') || n.includes('vercel') || n.includes('netlify') || n.includes('heroku') || n.includes('.github'));
+  if (hasDocker) { score += 7; details.push('Docker / containerization'); }
+  if (hasDeploy) { score += 5; details.push('Deployment config'); }
+
+  // API docs / swagger
+  if (c.includes('swagger') || c.includes('openapi') || names.some(n=>n.includes('api'))) {
+    score += 4; details.push('API documentation');
+  }
+
+  score = Math.min(100, Math.max(5, score));
+  return { score, details };
+}
+
+// ── REAL-WORLD VALUE (25pts) ──
+function scoreRealWorldValue(files, allCode, extSet, names, tech, totalLines) {
+  let score = 30;
+  const details = [];
+  const c = allCode.toLowerCase();
+
+  // Size / complexity
+  if (totalLines > 2000)      { score += 15; details.push('Substantial codebase (2k+ lines)'); }
+  else if (totalLines > 500)  { score += 8;  details.push('Good codebase size'); }
+  else if (totalLines > 100)  { score += 3; }
+  else                        { score -= 5;  details.push('Very small project'); }
+
+  // Authentication
+  if (c.includes('login') || c.includes('auth') || c.includes('jwt') || c.includes('oauth') || c.includes('passport') || c.includes('bcrypt')) {
+    score += 12; details.push('Authentication implemented');
+  }
+
+  // Database
+  if (tech.some(t=>['MongoDB','PostgreSQL','MySQL','Firebase','SQL'].includes(t))) {
+    score += 12; details.push('Database integration');
+  }
+
+  // External APIs
+  if (c.includes('fetch(') || c.includes('axios') || c.includes('requests.') || c.includes('httpclient') || c.includes('api_key') || c.includes('openai')) {
+    score += 8; details.push('External API integration');
+  }
+
+  // Search / filter
+  if (c.includes('search') || c.includes('filter') || c.includes('query')) {
+    score += 5; details.push('Search / filtering feature');
+  }
+
+  // File upload / media
+  if (c.includes('upload') || c.includes('multer') || c.includes('file') || c.includes('image')) {
+    score += 5; details.push('File / media handling');
+  }
+
+  // Real-time
+  if (c.includes('socket') || c.includes('websocket') || c.includes('real-time') || c.includes('realtime') || c.includes('live')) {
+    score += 10; details.push('Real-time functionality');
+  }
+
+  // Payments
+  if (c.includes('stripe') || c.includes('paypal') || c.includes('payment')) {
+    score += 10; details.push('Payment processing');
+  }
+
+  // Email
+  if (c.includes('email') || c.includes('nodemailer') || c.includes('smtp') || c.includes('sendgrid')) {
+    score += 5; details.push('Email functionality');
+  }
+
+  // Data viz
+  if (c.includes('chart') || c.includes('graph') || c.includes('d3') || c.includes('plotly') || c.includes('recharts')) {
+    score += 7; details.push('Data visualization');
+  }
+
+  // ML / AI
+  if (tech.some(t=>['TensorFlow','PyTorch','Scikit-learn','AI API'].includes(t))) {
+    score += 12; details.push('ML / AI capabilities');
+  }
+
+  score = Math.min(100, Math.max(5, score));
+  return { score, details };
+}
+
+// ── INSIGHTS ──
+function buildInsights(files, allCode, extSet, names, tech, quality, ui, complete, value) {
+  const insights = [];
+  const c = allCode.toLowerCase();
+
+  // Positives
+  if (quality.score >= 70) insights.push({ type:'positive', icon:'✅', title:'Clean Code Structure', body:'Your code shows good organization with functions, error handling, and consistent patterns.' });
+  if (ui.score >= 70) insights.push({ type:'positive', icon:'🎨', title:'Solid UI/UX Implementation', body:'Responsive design, animations, and styling are well-implemented — looks professional.' });
+  if (complete.score >= 70) insights.push({ type:'positive', icon:'📋', title:'Well-Documented Project', body:'README, tests, and config files are present — this project is presentable to employers.' });
+  if (value.score >= 70) insights.push({ type:'positive', icon:'🚀', title:'Real-World Ready', body:'Features like auth, DB, or API integrations make this a genuinely useful, production-grade project.' });
+  if (tech.length >= 5) insights.push({ type:'positive', icon:'🔧', title:'Diverse Tech Stack', body:`You're using ${tech.slice(0,5).join(', ')} — demonstrates broad technical skill.` });
+  if (names.some(n=>n.includes('test'))) insights.push({ type:'positive', icon:'🧪', title:'Test Coverage', body:'Having tests is a huge green flag for employers — it shows engineering maturity.' });
+
+  // Warnings
+  if (quality.score < 50) insights.push({ type:'warning', icon:'⚠️', title:'Code Quality Needs Work', body:'Low function count or missing error handling detected. Refactor into smaller, well-named functions.' });
+  if (ui.score < 40 && (extSet.has('html')||extSet.has('jsx'))) insights.push({ type:'warning', icon:'⚠️', title:'UI Styling is Minimal', body:'No responsive design or CSS framework detected. Add Tailwind or Bootstrap for a quick upgrade.' });
+  if (!names.some(n=>n.includes('readme'))) insights.push({ type:'warning', icon:'⚠️', title:'Missing README', body:'No README found. This is the first thing recruiters and collaborators look for.' });
+
+  // Negatives
+  if (complete.score < 30) insights.push({ type:'negative', icon:'❌', title:'Incomplete Project Structure', body:'Missing README, tests, and package config. The project may look unfinished to reviewers.' });
+  if (value.score < 30) insights.push({ type:'negative', icon:'❌', title:'Limited Feature Set', body:'The project appears small or simple. Consider adding auth, a database, or an API integration.' });
+  if (files.length <= 2) insights.push({ type:'negative', icon:'❌', title:'Very Few Files Uploaded', body:'Only a couple of files detected. Upload your full project for a comprehensive evaluation.' });
+
+  return insights.slice(0, 8);
+}
+
+// ── RECOMMENDATIONS ──
+function buildRecommendations(files, allCode, extSet, names, tech, quality, ui, complete, value) {
+  const recs = [];
+  const c = allCode.toLowerCase();
+
+  if (!names.some(n=>n.includes('readme')))
+    recs.push({ title:'Write a README.md', body:'Add project title, description, tech stack, screenshots, setup steps, and a live demo link. Use readme.so for a fast template.', priority:'high' });
+
+  if (!names.some(n=>n.includes('test')||n.includes('spec')))
+    recs.push({ title:'Add Unit Tests', body:`Use ${extSet.has('py')?'pytest':extSet.has('java')?'JUnit':'Jest'} to write at least 5–10 tests covering your core functions. Mention test coverage in your README.`, priority:'high' });
+
+  if (!c.includes('try') && !c.includes('catch') && !c.includes('except'))
+    recs.push({ title:'Add Error Handling', body:'Wrap API calls and critical logic in try/catch blocks. Show user-friendly error messages instead of crashing.', priority:'high' });
+
+  if (!(c.includes('@media') || c.includes('flex') || c.includes('grid') || c.includes('responsive')) && extSet.has('html'))
+    recs.push({ title:'Make It Responsive', body:'Add CSS media queries or use Tailwind/Bootstrap grid. Test on mobile viewport (375px). Recruiters check on phones.', priority:'high' });
+
+  if (!c.includes('login') && !c.includes('auth') && (extSet.has('js')||extSet.has('py')))
+    recs.push({ title:'Add Authentication', body:'Implement user login/register with JWT or OAuth (Google). Auth is expected in most real-world apps and impresses reviewers.', priority:'med' });
+
+  if (!tech.some(t=>['MongoDB','PostgreSQL','MySQL','Firebase','SQL'].includes(t)))
+    recs.push({ title:'Connect a Database', body:'Add MongoDB Atlas (free tier) or Firebase to persist data. A project with real data storage is far more impressive than local/mock data.', priority:'med' });
+
+  if (!c.includes('fetch(') && !c.includes('axios') && !c.includes('requests.'))
+    recs.push({ title:'Integrate an External API', body:'Add a free API (OpenWeather, NewsAPI, Giphy, etc.) to show you can work with real data sources. 1 API call can transform a project.', priority:'med' });
+
+  if (!names.some(n=>n.includes('dockerfile')||n.includes('deploy')||n.includes('vercel')||n.includes('netlify')))
+    recs.push({ title:'Deploy the Project', body:'Deploy for free on Vercel (frontend), Render (backend), or Railway (full-stack). A live URL is the #1 thing to add to your CV.', priority:'med' });
+
+  if (!c.includes('aria-') && !c.includes('alt=') && extSet.has('html'))
+    recs.push({ title:'Improve Accessibility', body:'Add alt attributes to images, aria-labels to buttons, and ensure keyboard navigation works. Accessibility shows professional-grade thinking.', priority:'low' });
+
+  if (!names.some(n=>n.includes('license')))
+    recs.push({ title:'Add a License', body:'Add an MIT License file. It takes 30 seconds and tells the world your code is open-source and you understand software licensing.', priority:'low' });
+
+  if (!c.includes('animation') && !c.includes('transition') && extSet.has('css'))
+    recs.push({ title:'Add Micro-Animations', body:'Small CSS transitions (hover states, fade-ins) make UIs feel polished and professional. Add transition: all 0.2s to interactive elements.', priority:'low' });
+
+  return recs.slice(0, 7);
+}
+
+// ── CV VERDICT ──
+function buildCVVerdict(overall, quality, ui, complete, value, tech) {
+  let title, body, stars;
+
+  if (overall >= 80) {
+    title = 'OUTSTANDING — LEAD WITH THIS';
+    body = `This project is CV gold. It demonstrates real engineering skill with a solid tech stack (${tech.slice(0,4).join(', ')}). Put it at the top of your portfolio, write a case study, and link to a live demo. This is the kind of project that gets recruiter callbacks.`;
+    stars = 5;
+  } else if (overall >= 65) {
+    title = 'STRONG — INCLUDE WITH CONTEXT';
+    body = `A solid project that shows genuine skill. Add it to your CV with a 2-sentence description of the problem it solves and the tech used. Fix the high-priority recommendations above and it could be a standout piece.`;
+    stars = 4;
+  } else if (overall >= 48) {
+    title = 'DECENT — NEEDS POLISH FIRST';
+    body = `The foundations are there but the project needs a README, some tests, and ideally a live deployment before it's CV-ready. Address the high-priority recommendations — it won't take long and the payoff is huge.`;
+    stars = 3;
+  } else if (overall >= 30) {
+    title = 'PROMISING — SIGNIFICANT WORK NEEDED';
+    body = `This project has potential but is too incomplete for a CV right now. Focus on: 1) Writing a README, 2) Adding 1 real feature (auth or DB), 3) Deploying it live. Come back and re-evaluate after those improvements.`;
+    stars = 2;
+  } else {
+    title = 'EARLY STAGE — NOT CV-READY YET';
+    body = `This looks like an early-stage or learning project. That's great for practice, but hold off including it in your CV until you've added more features, documentation, and made it deployable. Every senior dev started here.`;
+    stars = 1;
+  }
+
+  return { title, body, stars };
+}
+
+// ──────────────────────────────────────────────
+//  RENDER
+// ──────────────────────────────────────────────
+function renderResults(r) {
+  const name = document.getElementById('projectName').value.trim() || uploadedFiles[0]?.name || 'Your Project';
+  document.getElementById('resultTitle').textContent = name;
+  document.getElementById('resultType').textContent = r.projectType;
+  document.getElementById('resultTicker').textContent = `${r.files.length} files · ${r.totalLines.toLocaleString()} lines · ${r.tech.slice(0,4).join(' · ')}`;
+
+  // Score + grade
+  const grade = r.overall >= 85?'A+' : r.overall >= 75?'A' : r.overall >= 65?'B+' : r.overall >= 55?'B' : r.overall >= 45?'C' : r.overall >= 35?'D' : 'F';
+  const gradeColor = r.overall >= 65 ? 'var(--green)' : r.overall >= 45 ? 'var(--amber)' : 'var(--red)';
+  document.getElementById('scoreBig').innerHTML = `${r.overall}<span class="score-denom">/100</span>`;
+  document.getElementById('scoreGrade').innerHTML = `<span style="color:${gradeColor};font-size:1.4rem">${grade}</span> · ${r.overall>=65?'CV Ready':r.overall>=45?'Needs Work':'Not Ready'}`;
+
+  // Overall bar (animated after short delay)
+  setTimeout(() => {
+    document.getElementById('overallFill').style.width = r.overall + '%';
+    document.getElementById('overallPct').textContent = r.overall + '%';
+  }, 200);
+
+  // Detected tech chips
+  document.getElementById('detectedRow').innerHTML = r.tech.slice(0,12).map(t =>
+    `<div class="detect-chip"><span class="dot"></span>${t}</div>`
+  ).join('') || '<div class="detect-chip"><span class="dot"></span>Unknown Stack</div>';
+
+  // Score cards
+  const cats = [
+    { key:'quality', name:'Code Quality', icon:'🧠', cls:'cat-quality', s: r.quality },
+    { key:'ui',      name:'UI / UX',      icon:'🎨', cls:'cat-ui',      s: r.ui },
+    { key:'complete',name:'Completeness', icon:'📋', cls:'cat-complete', s: r.complete },
+    { key:'value',   name:'Real-World Value',icon:'💼',cls:'cat-value',  s: r.value },
+  ];
+
+  document.getElementById('scoreGrid').innerHTML = cats.map(cat => `
+    <div class="score-card ${cat.cls}">
+      <div class="score-card-top">
+        <div class="score-card-name">${cat.name}</div>
+        <div class="score-card-icon">${cat.icon}</div>
+      </div>
+      <div class="score-card-val">${cat.s.score}<span>/100</span></div>
+      <div class="score-bar-track"><div class="score-bar-fill" style="width:0%" data-target="${cat.s.score}"></div></div>
+      <div class="score-card-desc">${cat.s.details.slice(0,3).join(' · ')}</div>
+    </div>
+  `).join('');
+
+  // Animate score bars after render
+  setTimeout(() => {
+    document.querySelectorAll('.score-bar-fill[data-target]').forEach(el => {
+      el.style.width = el.dataset.target + '%';
+    });
+  }, 300);
+
+  // Insights
+  document.getElementById('insightList').innerHTML = r.insights.map(ins => `
+    <div class="insight-item ${ins.type}">
+      <div class="insight-icon">${ins.icon}</div>
+      <div class="insight-content">
+        <strong>${ins.title}</strong>
+        <p>${ins.body}</p>
+      </div>
+    </div>
+  `).join('') || '<p style="color:var(--muted);font-family:DM Mono,monospace;font-size:13px">Upload more files for detailed insights.</p>';
+
+  // Recs
+  const priorityMap = { high:'high', med:'med', low:'low' };
+  document.getElementById('recList').innerHTML = r.recs.map((rec, i) => `
+    <div class="rec-item">
+      <div class="rec-num">${String(i+1).padStart(2,'0')}</div>
+      <div class="rec-content">
+        <strong>${rec.title}</strong>
+        <p>${rec.body}</p>
+      </div>
+      <div class="rec-tag ${rec.priority}">${rec.priority === 'high' ? '🔴 High' : rec.priority === 'med' ? '🟡 Medium' : '🟢 Low'}</div>
+    </div>
+  `).join('');
+
+  // CV Verdict
+  const cv = r.cv;
+  const starsHtml = Array.from({length:5}, (_,i) =>
+    `<div class="cv-star ${i<cv.stars?'filled':''}">${i<cv.stars?'⭐':'☆'}</div>`
+  ).join('');
+  document.getElementById('cvVerdict').innerHTML = `
+    <div class="cv-verdict-label">// CV Verdict</div>
+    <div class="cv-verdict-title">${cv.title}</div>
+    <div class="cv-verdict-body">${cv.body}</div>
+    <div class="cv-stars">${starsHtml}</div>
+  `;
+}
+
+function reset() {
+  uploadedFiles = [];
+  document.getElementById('fileList').innerHTML = '';
+  document.getElementById('fileInput').value = '';
+  document.getElementById('projectName').value = '';
+  document.getElementById('evaluateBtn').disabled = true;
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('uploadSection').style.display = 'block';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
